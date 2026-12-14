@@ -47,6 +47,11 @@ class Settings:
     database_url: str = ""
     rapidapi_listing_url: str = ""
     direct_billing_enabled: bool = False
+    legal_publisher_name: str = "Editeur MarchePulse (Micro-entreprise)"
+    legal_siret: str = "A renseigner via MP_LEGAL_SIRET"
+    legal_address: str = "France (adresse a renseigner via MP_LEGAL_ADDRESS)"
+    legal_email: str = "contact@marchepulse.example"
+    legal_host: str = "Render Services, Inc., 525 Brannan St Suite 300, San Francisco, CA 94107, USA"
 
 
 def configure_logging(level_name: str = "INFO") -> None:
@@ -82,4 +87,16 @@ def load_settings(env_file: str | Path | None = None) -> Settings:
         rapidapi_listing_url=os.getenv("MP_RAPIDAPI_LISTING_URL", "").strip(),
         direct_billing_enabled=os.getenv("MP_DIRECT_BILLING_ENABLED", "false").strip().lower()
         in {"1", "true", "yes"},
+        legal_publisher_name=os.getenv(
+            "MP_LEGAL_PUBLISHER_NAME", "Editeur MarchePulse (Micro-entreprise)"
+        ).strip(),
+        legal_siret=os.getenv("MP_LEGAL_SIRET", "A renseigner via MP_LEGAL_SIRET").strip(),
+        legal_address=os.getenv(
+            "MP_LEGAL_ADDRESS", "France (adresse a renseigner via MP_LEGAL_ADDRESS)"
+        ).strip(),
+        legal_email=os.getenv("MP_LEGAL_EMAIL", "contact@marchepulse.example").strip(),
+        legal_host=os.getenv(
+            "MP_LEGAL_HOST",
+            "Render Services, Inc., 525 Brannan St Suite 300, San Francisco, CA 94107, USA",
+        ).strip(),
     )

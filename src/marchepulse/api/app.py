@@ -36,7 +36,10 @@ from marchepulse.services.normalizer import normalize_boamp_record
 from marchepulse.services.notifier import Notifier
 from marchepulse.services.seo_pages import (
     build_sitemap_xml,
+    render_cgv_html,
+    render_confidentialite_html,
     render_landing_html,
+    render_mentions_legales_html,
     render_tender_detail_html,
     render_tenders_directory_html,
 )
@@ -148,6 +151,18 @@ def create_app(
         return HTMLResponse(
             render_landing_html(cfg, repo.count_tenders(), repo.list_active_departments())
         )
+
+    @app.get("/mentions-legales", response_class=HTMLResponse, include_in_schema=False)
+    def legal_mentions_page() -> HTMLResponse:
+        return HTMLResponse(render_mentions_legales_html(cfg))
+
+    @app.get("/cgv", response_class=HTMLResponse, include_in_schema=False)
+    def legal_cgv_page() -> HTMLResponse:
+        return HTMLResponse(render_cgv_html(cfg))
+
+    @app.get("/confidentialite", response_class=HTMLResponse, include_in_schema=False)
+    def legal_privacy_page() -> HTMLResponse:
+        return HTMLResponse(render_confidentialite_html(cfg))
 
     @app.get("/marches", response_class=HTMLResponse, include_in_schema=False)
     def public_tenders_directory(

@@ -35,3 +35,13 @@ services:
         sync: false
       - key: MP_EMAIL_FROM
         value: "MarchePulse <alerts@example.com>"
+      - key: MP_LEGAL_PUBLISHER_NAME
+        sync: false
+      - key: MP_LEGAL_SIRET
+        sync: false
+      - key: MP_LEGAL_ADDRESS
+        sync: false
+      - key: MP_LEGAL_EMAIL
+        sync: false
+      - key: MP_LEGAL_HOST
+        value: "Render Services, Inc., 525 Brannan St Suite 300, San Francisco, CA 94107, USA"

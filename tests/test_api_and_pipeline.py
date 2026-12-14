@@ -247,3 +247,61 @@ def test_postgres_dialect_adaptation() -> None:
     pg_ddl = "\n".join(_schema_statements("SERIAL PRIMARY KEY"))
     assert "SERIAL PRIMARY KEY" in pg_ddl
     assert "AUTOINCREMENT" not in pg_ddl
+
+
+def test_legal_pages_and_direct_billing_prelaunch(tmp_path: Path) -> None:
+    settings = Settings(
+        env="test",
+        log_level="INFO",
+        base_url="https://marchepulse.example",
+        db_path=tmp_path / "legal.db",
+        feed_dir=tmp_path / "feed",
+        admin_secret="secret",
+        rapidapi_proxy_secret="",
+        lemonsqueezy_webhook_secret="",
+        lemonsqueezy_checkout_url="",
+        stripe_webhook_secret="",
+        stripe_checkout_url="",
+        resend_api_key="",
+        email_from="MarchePulse <alerts@example.com>",
+        boamp_fetch_limit=10,
+        enrich_max_per_run=0,
+        direct_billing_enabled=True,
+        legal_publisher_name="Jean Dupont <EI>",
+        legal_siret="123 456 789 00012",
+        legal_address="10 rue de la Paix, 75002 Paris, France",
+        legal_email="contact@marchepulse.fr",
+        legal_host="Render Services, Inc.",
+    )
+    app = create_app(settings=settings, db=Database(settings.db_path))
+    client = TestClient(app)
+
+    landing = client.get("/")
+    assert landing.status_code == 200
+    assert "/mentions-legales" in landing.text
+    assert "/cgv" in landing.text
+    assert "/confidentialite" in landing.text
+    assert "19 EUR / mois" in landing.text
+    assert 'href="#trial-form"' in landing.text
+
+    mentions = client.get("/mentions-legales")
+    assert mentions.status_code == 200
+    assert "Jean Dupont &lt;EI&gt;" in mentions.text
+    assert "123 456 789 00012" in mentions.text
+    assert "contact@marchepulse.fr" in mentions.text
+
+    cgv = client.get("/cgv")
+    assert cgv.status_code == 200
+    assert "Lemon Squeezy LLC" in cgv.text
+    assert "Merchant of Record" in cgv.text
+
+    privacy = client.get("/confidentialite")
+    assert privacy.status_code == 200
+    assert "RGPD" in privacy.text
+    assert "contact@marchepulse.fr" in privacy.text
+
+    sitemap = client.get("/sitemap.xml")
+    assert sitemap.status_code == 200
+    assert "https://marchepulse.example/mentions-legales" in sitemap.text
+    assert "https://marchepulse.example/cgv" in sitemap.text
+    assert "https://marchepulse.example/confidentialite" in sitemap.text

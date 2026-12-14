@@ -53,7 +53,10 @@ def _layout(title: str, description: str, body_html: str) -> str:
       <a href="/marches">Appels d'offres recents</a> ·
       <a href="/docs">Documentation API</a> ·
       <a href="/feed.xml">Flux RSS</a> ·
-      <a href="/sitemap.xml">Sitemap</a>
+      <a href="/sitemap.xml">Sitemap</a> ·
+      <a href="/mentions-legales">Mentions legales</a> ·
+      <a href="/cgv">CGV</a> ·
+      <a href="/confidentialite">Confidentialite</a>
       <br />Donnees publiques sous Licence Ouverte Etalab 2.0 : BOAMP (DILA) &amp; API Recherche d'entreprises (DINUM / INSEE).
     </footer>
   </main>
@@ -63,12 +66,10 @@ def _layout(title: str, description: str, body_html: str) -> str:
 
 def _primary_api_cta(settings: Settings) -> tuple[str, str]:
     if settings.direct_billing_enabled:
-        url = (
-            settings.lemonsqueezy_checkout_url
-            or settings.stripe_checkout_url
-            or "/docs"
-        )
-        return url, "Passer a l'offre Pro"
+        url = settings.lemonsqueezy_checkout_url or settings.stripe_checkout_url
+        if url:
+            return url, "Passer a l'offre Pro"
+        return "#trial-form", "Demarrer l'essai gratuit"
     if settings.rapidapi_listing_url:
         return settings.rapidapi_listing_url, "Acceder a l'API sur RapidAPI"
     return "/docs", "Explorer la specification OpenAPI"
@@ -307,12 +308,197 @@ def render_tender_detail_html(tender: NormalizedTender, settings: Settings) -> s
     )
 
 
+def render_mentions_legales_html(settings: Settings) -> str:
+    """Render French LCEN legal notice page parameterized by environment settings."""
+    publisher = html.escape(settings.legal_publisher_name)
+    siret = html.escape(settings.legal_siret)
+    address = html.escape(settings.legal_address)
+    email = html.escape(settings.legal_email)
+    host = html.escape(settings.legal_host)
+    body = f"""
+    <p><a href="/">&larr; Retour a l'accueil</a></p>
+    <h1>Mentions legales</h1>
+    <p class="lead">Conformement aux dispositions de la loi n&deg; 2004-575 du 21 juin 2004 pour la confiance dans l'economie numerique (LCEN).</p>
+    <section class="card" style="margin-bottom:1rem;">
+      <h2>1. Editeur du service</h2>
+      <p>
+        <strong>Service :</strong> MarchePulse (veille et API B2B sur les marches publics francais)<br />
+        <strong>Editeur / Directeur de publication :</strong> {publisher}<br />
+        <strong>Statut :</strong> Entrepreneur individuel (micro-entreprise, France)<br />
+        <strong>SIRET :</strong> <code>{siret}</code><br />
+        <strong>Adresse :</strong> {address}<br />
+        <strong>Contact :</strong> <a href="mailto:{email}">{email}</a>
+      </p>
+    </section>
+    <section class="card" style="margin-bottom:1rem;">
+      <h2>2. Hebergement</h2>
+      <p>{host}</p>
+    </section>
+    <section class="card" style="margin-bottom:1rem;">
+      <h2>3. Sources de donnees publiques</h2>
+      <p>
+        Les donnees d'appels d'offres et d'acheteurs publics diffusees sur MarchePulse proviennent de sources ouvertes officielles re-utilisees sous
+        <strong>Licence Ouverte Etalab 2.0</strong> : Bulletin Officiel des Annonces des Marches Publics (BOAMP / DILA) et API Recherche d'entreprises (DINUM / INSEE).
+        MarchePulse est un service prive independant et n'est pas affilie a l'Etat francais.
+      </p>
+    </section>
+    <section class="card">
+      <h2>4. Propriete intellectuelle</h2>
+      <p>
+        Le code source, l'interface, la structure de l'API et la marque MarchePulse restent la propriete exclusive de l'editeur.
+        Toute reproduction non autorisee hors des donnees sous Licence Ouverte est interdite.
+      </p>
+    </section>
+    """
+    return _layout(
+        "Mentions legales | MarchePulse",
+        "Mentions legales de MarchePulse (editeur, SIRET, hebergement et sources Open Data).",
+        body,
+    )
+
+
+def render_cgv_html(settings: Settings) -> str:
+    """Render B2B Terms of Sale (CGV) adapted for French micro-entreprise + Lemon Squeezy MoR."""
+    publisher = html.escape(settings.legal_publisher_name)
+    email = html.escape(settings.legal_email)
+    body = f"""
+    <p><a href="/">&larr; Retour a l'accueil</a></p>
+    <h1>Conditions Generales de Vente (CGV B2B)</h1>
+    <p class="lead">Applicables aux abonnements SaaS et acces API professionnels fournis par MarchePulse.</p>
+    <section class="card" style="margin-bottom:1rem;">
+      <h2>1. Objet et champ d'application</h2>
+      <p>
+        Les presentes Conditions Generales de Vente regissent l'acces aux services en ligne <strong>MarchePulse</strong>
+        (veille automatisee BOAMP, alertes email/webhook et API REST enrichie) edites par {publisher}.
+        Les offres MarchePulse sont destinees exclusivement a une clientele professionnelle (<strong>B2B</strong> : entreprises,
+        associations, independants, cabinets de conseil et organismes).
+      </p>
+    </section>
+    <section class="card" style="margin-bottom:1rem;">
+      <h2>2. Tarifs, paiement et facturation (Merchant of Record)</h2>
+      <p>
+        Les tarifs des abonnements mensuels (Starter 19 EUR/mois, Pro 49 EUR/mois, Enterprise 149 EUR/mois) sont indiques
+        sur la page d'accueil et la page de commande.
+      </p>
+      <p>
+        Les paiements par carte bancaire, la collecte de la TVA applicable selon le pays du client et l'emission des factures
+        sont geres par notre revendeur officiel (<em>Merchant of Record</em>) : <strong>Lemon Squeezy LLC</strong>.
+        En validant votre commande, vous acceptez egalement les conditions d'achat de Lemon Squeezy.
+      </p>
+    </section>
+    <section class="card" style="margin-bottom:1rem;">
+      <h2>3. Duree, renouvellement et resiliation sans engagement</h2>
+      <p>
+        Les abonnements sont conclus sans engagement de duree et se renouvellent automatiquement chaque mois.
+        Le client peut resilier a tout moment en un clic depuis le portail client Lemon Squeezy (lien present sur chaque recu)
+        ou par email a <a href="mailto:{email}">{email}</a>. La resiliation prend effet a la fin de la periode deja payee.
+      </p>
+    </section>
+    <section class="card" style="margin-bottom:1rem;">
+      <h2>4. Remboursement et droit de retractation</h2>
+      <p>
+        S'agissant de prestations numeriques B2B executees immediatement apres creation de la cle API (avec offre d'essai gratuit
+        prealable disponible), le droit de retractation consommateur ne s'applique pas. Toute demande commerciale de remboursement
+        en cas d'incident technique averee peut etre adressee sous 14 jours a <a href="mailto:{email}">{email}</a>.
+      </p>
+    </section>
+    <section class="card" style="margin-bottom:1rem;">
+      <h2>5. Disponibilite et responsabilite</h2>
+      <p>
+        MarchePulse met en oeuvre des moyens raisonnables pour assurer la continuite du service et la fraicheur des donnees.
+        Les avis etant issus des API officielles BOAMP et DINUM/INSEE, l'editeur ne saurait etre tenu responsable d'une erreur,
+        d'un retard de publication ou d'une indisponibilite de ces sources publiques. Il appartient toujours au client de verifier
+        l'avis officiel BOAMP avant de deposer une offre.
+      </p>
+    </section>
+    <section class="card">
+      <h2>6. Droit applicable</h2>
+      <p>
+        Les presentes CGV sont soumises au droit francais. Tout litige relatif a leur execution fera l'objet d'une recherche
+        de solution amiable prealable avant saisine des tribunaux competents.
+      </p>
+    </section>
+    """
+    return _layout(
+        "Conditions Generales de Vente (CGV) | MarchePulse",
+        "CGV B2B MarchePulse : abonnements sans engagement, facturation Lemon Squeezy et responsabilite.",
+        body,
+    )
+
+
+def render_confidentialite_html(settings: Settings) -> str:
+    """Render GDPR privacy policy page."""
+    publisher = html.escape(settings.legal_publisher_name)
+    email = html.escape(settings.legal_email)
+    body = f"""
+    <p><a href="/">&larr; Retour a l'accueil</a></p>
+    <h1>Politique de confidentialite (RGPD)</h1>
+    <p class="lead">Information sur le traitement des donnees personnelles collecte via MarchePulse.</p>
+    <section class="card" style="margin-bottom:1rem;">
+      <h2>1. Responsable du traitement</h2>
+      <p>
+        Le responsable du traitement est {publisher}. Pour toute question relative a vos donnees personnelles,
+        contactez : <a href="mailto:{email}">{email}</a>.
+      </p>
+    </section>
+    <section class="card" style="margin-bottom:1rem;">
+      <h2>2. Donnees collectees et finalites</h2>
+      <p>
+        MarchePulse applique un principe de minimisation stricte et ne collecte que les donnees necessaires a la fourniture du service :
+      </p>
+      <ul>
+        <li><strong>Adresse email professionnelle</strong> : creation de compte essai/abonne, envoi de la cle API et reception des alertes d'appels d'offres.</li>
+        <li><strong>Criteres de veille et URL de webhook</strong> : filtrage automatise des avis BOAMP configures par l'utilisateur.</li>
+        <li><strong>Empreinte cryptographique (hash SHA-256) de la cle API et compteurs d'usage</strong> : authentification et gestion des quotas.</li>
+        <li><strong>Journaux techniques serveur</strong> : securite et diagnostic d'incidents.</li>
+      </ul>
+      <p>Aucune donnee bancaire n'est stockee sur nos serveurs : les paiements sont traites exclusivement par Lemon Squeezy LLC.</p>
+    </section>
+    <section class="card" style="margin-bottom:1rem;">
+      <h2>3. Sous-traitants techniques</h2>
+      <ul>
+        <li><strong>Render</strong> : hebergement de l'application API et web.</li>
+        <li><strong>Neon</strong> : hebergement de la base de donnees PostgreSQL.</li>
+        <li><strong>Resend</strong> : envoi des emails transactionnels et alertes de veille.</li>
+        <li><strong>Lemon Squeezy LLC</strong> : paiement, facturation et gestion de la TVA (Merchant of Record).</li>
+      </ul>
+    </section>
+    <section class="card" style="margin-bottom:1rem;">
+      <h2>4. Duree de conservation et cookies</h2>
+      <p>
+        Les donnees de compte et d'alerte sont conservees pendant toute la duree d'activation du compte, puis supprimees
+        dans un delai maximal de 12 mois apres resiliation ou sur simple demande. MarchePulse n'utilise aucun cookie
+        publicitaire ni traceur tiers de profilage.
+      </p>
+    </section>
+    <section class="card">
+      <h2>5. Vos droits (RGPD)</h2>
+      <p>
+        Conformement au Reglement General sur la Protection des Donnees (RGPD), vous disposez d'un droit d'acces,
+        de rectification, d'effacement, de limitation et de portabilite de vos donnees en ecrivant a
+        <a href="mailto:{email}">{email}</a>. Vous pouvez egalement introduire une reclamation aupres de la CNIL (www.cnil.fr).
+      </p>
+    </section>
+    """
+    return _layout(
+        "Politique de confidentialite | MarchePulse",
+        "Politique de confidentialite RGPD de MarchePulse : donnees traitees, sous-traitants et droits.",
+        body,
+    )
+
+
 def build_sitemap_xml(
     base_url: str, departments: list[str], tenders: list[NormalizedTender]
 ) -> str:
-    """Build XML sitemap covering landing, directory, department pages, and recent tenders."""
+    """Build XML sitemap covering landing, directory, legal pages, department pages, and recent tenders."""
     root = ET.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
-    urls = [f"{base_url}/", f"{base_url}/marches"]
+    urls = [
+        f"{base_url}/",
+        f"{base_url}/marches",
+        f"{base_url}/mentions-legales",
+        f"{base_url}/cgv",
+        f"{base_url}/confidentialite",
+    ]
     urls.extend(f"{base_url}/marches/departement/{dep}" for dep in departments)
     urls.extend(f"{base_url}/marches/{t.idweb}" for t in tenders)
 
