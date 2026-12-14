@@ -420,6 +420,34 @@ def create_app(
             dry_run=dry_run,
         )
 
+    @app.post(
+        "/v1/admin/test-email",
+        dependencies=[Depends(require_admin)],
+        tags=["Admin"],
+    )
+    def admin_send_test_email(
+        to_email: str = Query(min_length=5, max_length=254),
+    ) -> dict[str, object]:
+        provider = (
+            "brevo"
+            if cfg.brevo_api_key
+            else ("resend" if cfg.resend_api_key else "none")
+        )
+        ok = mail_webhook.send_email(
+            to_email=to_email.strip(),
+            subject="[MarchePulse] Test d'envoi email transactionnel",
+            html_body=(
+                "<h2>Test MarchePulse reussi</h2>"
+                f"<p>Votre configuration email (<strong>{provider}</strong>) fonctionne correctement.</p>"
+            ),
+        )
+        if not ok:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Email delivery failed (provider={provider}). Check API key and sender address.",
+            )
+        return {"sent": True, "provider": provider, "to": to_email.strip()}
+
     return app
 
 

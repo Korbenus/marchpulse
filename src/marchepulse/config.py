@@ -15,6 +15,7 @@ LOG_FORMAT: Final[str] = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
 BOAMP_BASE_URL: Final[str] = "https://www.boamp.fr/api/explore/v2.1"
 ENTREPRISES_BASE_URL: Final[str] = "https://recherche-entreprises.api.gouv.fr"
 RESEND_API_URL: Final[str] = "https://api.resend.com/emails"
+BREVO_API_URL: Final[str] = "https://api.brevo.com/v3/smtp/email"
 
 PLAN_QUOTAS: Final[dict[str, int]] = {
     "free": 100,
@@ -50,6 +51,7 @@ class Settings:
     stripe_starter_url: str = ""
     stripe_pro_url: str = ""
     stripe_enterprise_url: str = ""
+    brevo_api_key: str = ""
     legal_publisher_name: str = "Editeur MarchePulse (Micro-entreprise)"
     legal_siret: str = "A renseigner via MP_LEGAL_SIRET"
     legal_address: str = "France (adresse a renseigner via MP_LEGAL_ADDRESS)"
@@ -93,6 +95,7 @@ def load_settings(env_file: str | Path | None = None) -> Settings:
         stripe_starter_url=os.getenv("MP_STRIPE_STARTER_URL", "").strip(),
         stripe_pro_url=os.getenv("MP_STRIPE_PRO_URL", "").strip(),
         stripe_enterprise_url=os.getenv("MP_STRIPE_ENTERPRISE_URL", "").strip(),
+        brevo_api_key=os.getenv("MP_BREVO_API_KEY", "").strip(),
         legal_publisher_name=os.getenv(
             "MP_LEGAL_PUBLISHER_NAME", "Editeur MarchePulse (Micro-entreprise)"
         ).strip(),

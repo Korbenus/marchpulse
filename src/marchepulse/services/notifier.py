@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from email.utils import parseaddr
 import html
 import logging
 
 import httpx
 
-from marchepulse.config import RESEND_API_URL, Settings
+from marchepulse.config import BREVO_API_URL, RESEND_API_URL, Settings
 from marchepulse.models import AlertSubscription, NormalizedTender
 
 logger = logging.getLogger(__name__)
@@ -72,11 +73,19 @@ class Notifier:
             logger.error("Webhook delivery failed for sub %d: %s", sub.id, exc)
             return False
 
+    @property
+    def has_email_provider(self) -> bool:
+        """Return True when either Brevo or Resend is configured."""
+        return bool(self.settings.brevo_api_key or self.settings.resend_api_key)
+
     def _send_tender_email(
         self, sub: AlertSubscription, tenders: list[NormalizedTender]
     ) -> bool:
-        if not self.settings.resend_api_key:
-            logger.warning("MP_RESEND_API_KEY not configured; cannot email sub %d", sub.id)
+        if not self.has_email_provider:
+            logger.warning(
+                "Neither MP_BREVO_API_KEY nor MP_RESEND_API_KEY configured; cannot email sub %d",
+                sub.id,
+            )
             return False
 
         items_html = "".join(
@@ -101,9 +110,9 @@ class Notifier:
         self, *, to_email: str, api_key: str, plan: str
     ) -> bool:
         """Automatically deliver a freshly provisioned API key to a paying customer."""
-        if not self.settings.resend_api_key:
+        if not self.has_email_provider:
             logger.info(
-                "Skipping onboarding email to %s (MP_RESEND_API_KEY not set)", to_email
+                "Skipping onboarding email to %s (no email provider configured)", to_email
             )
             return False
 
@@ -124,9 +133,48 @@ class Notifier:
         )
 
     def send_email(self, *, to_email: str, subject: str, html_body: str) -> bool:
-        """Send a transactional email through Resend REST API."""
-        if not self.settings.resend_api_key:
+        """Send a transactional email via Brevo (priority) or Resend (fallback)."""
+        if self.settings.brevo_api_key:
+            return self._send_via_brevo(
+                to_email=to_email, subject=subject, html_body=html_body
+            )
+        if self.settings.resend_api_key:
+            return self._send_via_resend(
+                to_email=to_email, subject=subject, html_body=html_body
+            )
+        return False
+
+    def _send_via_brevo(self, *, to_email: str, subject: str, html_body: str) -> bool:
+        sender_name, sender_email = parseaddr(self.settings.email_from)
+        if not sender_email:
+            sender_email = self.settings.legal_email
+        sender_obj: dict[str, str] = {"email": sender_email}
+        if sender_name:
+            sender_obj["name"] = sender_name
+        else:
+            sender_obj["name"] = "MarchePulse"
+
+        headers = {
+            "api-key": self.settings.brevo_api_key,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        }
+        payload = {
+            "sender": sender_obj,
+            "to": [{"email": to_email}],
+            "subject": subject,
+            "htmlContent": html_body,
+        }
+        try:
+            with httpx.Client(timeout=self.timeout, transport=self.transport) as client:
+                resp = client.post(BREVO_API_URL, headers=headers, json=payload)
+                resp.raise_for_status()
+            return True
+        except httpx.HTTPError as exc:
+            logger.error("Brevo email delivery failed to %s: %s", to_email, exc)
             return False
+
+    def _send_via_resend(self, *, to_email: str, subject: str, html_body: str) -> bool:
         headers = {
             "Authorization": f"Bearer {self.settings.resend_api_key}",
             "Content-Type": "application/json",

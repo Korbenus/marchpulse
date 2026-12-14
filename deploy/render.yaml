@@ -37,6 +37,8 @@ services:
         sync: false
       - key: MP_STRIPE_ENTERPRISE_URL
         sync: false
+      - key: MP_BREVO_API_KEY
+        sync: false
       - key: MP_RESEND_API_KEY
         sync: false
       - key: MP_EMAIL_FROM
