@@ -53,3 +53,5 @@ services:
         sync: false
       - key: MP_LEGAL_HOST
         value: "Render Services, Inc., 525 Brannan St Suite 300, San Francisco, CA 94107, USA"
+      - key: MP_GOOGLE_SITE_VERIFICATION
+        sync: false

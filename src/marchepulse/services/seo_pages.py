@@ -327,13 +327,18 @@ def _layout(
         publisher_line = (
             f"Éditeur : <strong>{pub}</strong> · SIRET / SIREN : <code>{siret}</code><br />"
         )
+    google_meta = (
+        f'\n  <meta name="google-site-verification" content="{html.escape(settings.google_site_verification)}" />'
+        if (settings is not None and settings.google_site_verification)
+        else ""
+    )
     return f"""<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{html.escape(title)}</title>
-  <meta name="description" content="{html.escape(description)}" />
+  <meta name="description" content="{html.escape(description)}" />{google_meta}
   <style>{_BASE_STYLE}</style>
 </head>
 <body>
