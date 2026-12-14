@@ -148,8 +148,14 @@ def create_app(
 
     @app.get("/", response_class=HTMLResponse, include_in_schema=False)
     def landing_page() -> HTMLResponse:
+        recent, _ = repo.query_tenders(only_open=True, limit=5, offset=0)
         return HTMLResponse(
-            render_landing_html(cfg, repo.count_tenders(), repo.list_active_departments())
+            render_landing_html(
+                cfg,
+                repo.count_tenders(),
+                repo.list_active_departments(),
+                recent_tenders=recent,
+            )
         )
 
     @app.get("/mentions-legales", response_class=HTMLResponse, include_in_schema=False)
@@ -178,6 +184,7 @@ def create_app(
                 total=total,
                 department=department,
                 active_departments=repo.list_active_departments(),
+                settings=cfg,
             )
         )
 

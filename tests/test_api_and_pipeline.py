@@ -102,7 +102,7 @@ def test_full_api_and_autonomous_pipeline_flow(tmp_path: Path) -> None:
     landing_html = client.get("/").text
     assert "MarchePulse" in landing_html
     assert "https://rapidapi.com/demo/api/marchepulse" in landing_html
-    assert "19 EUR" not in landing_html
+    assert "19 €" not in landing_html
 
     # 2. Admin issues a key
     key_resp = client.post(
@@ -177,7 +177,7 @@ def test_full_api_and_autonomous_pipeline_flow(tmp_path: Path) -> None:
 
     dept_resp = client.get("/marches/departement/44")
     assert dept_resp.status_code == 200
-    assert "Departement 44" in dept_resp.text
+    assert "Département 44" in dept_resp.text
 
     tender_html = client.get("/marches/26-50001")
     assert tender_html.status_code == 200
@@ -281,8 +281,9 @@ def test_legal_pages_and_direct_billing_prelaunch(tmp_path: Path) -> None:
     assert "/mentions-legales" in landing.text
     assert "/cgv" in landing.text
     assert "/confidentialite" in landing.text
-    assert "19 EUR / mois" in landing.text
+    assert "19 €" in landing.text
     assert 'href="#trial-form"' in landing.text
+    assert "Stripe Managed Payments" in landing.text
 
     mentions = client.get("/mentions-legales")
     assert mentions.status_code == 200
