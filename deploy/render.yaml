@@ -31,6 +31,12 @@ services:
         sync: false
       - key: MP_STRIPE_CHECKOUT_URL
         sync: false
+      - key: MP_STRIPE_STARTER_URL
+        sync: false
+      - key: MP_STRIPE_PRO_URL
+        sync: false
+      - key: MP_STRIPE_ENTERPRISE_URL
+        sync: false
       - key: MP_RESEND_API_KEY
         sync: false
       - key: MP_EMAIL_FROM

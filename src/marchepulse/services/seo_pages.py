@@ -66,13 +66,23 @@ def _layout(title: str, description: str, body_html: str) -> str:
 
 def _primary_api_cta(settings: Settings) -> tuple[str, str]:
     if settings.direct_billing_enabled:
-        url = settings.lemonsqueezy_checkout_url or settings.stripe_checkout_url
+        url = (
+            settings.stripe_pro_url
+            or settings.stripe_checkout_url
+            or settings.lemonsqueezy_checkout_url
+        )
         if url:
             return url, "Passer a l'offre Pro"
         return "#trial-form", "Demarrer l'essai gratuit"
     if settings.rapidapi_listing_url:
         return settings.rapidapi_listing_url, "Acceder a l'API sur RapidAPI"
     return "/docs", "Explorer la specification OpenAPI"
+
+
+def _plan_cta_html(url: str, label: str = "S'abonner") -> str:
+    if not url:
+        return ""
+    return f'<p style="margin-top:.85rem; margin-bottom:0;"><a class="btn btn-primary" href="{html.escape(url)}">{html.escape(label)}</a></p>'
 
 
 def render_landing_html(
@@ -92,7 +102,12 @@ def render_landing_html(
 
     commercial_blocks = ""
     if settings.direct_billing_enabled:
-        commercial_blocks = """
+        starter_btn = _plan_cta_html(settings.stripe_starter_url or settings.stripe_checkout_url)
+        pro_btn = _plan_cta_html(settings.stripe_pro_url or settings.stripe_checkout_url)
+        enterprise_btn = _plan_cta_html(
+            settings.stripe_enterprise_url or settings.stripe_checkout_url
+        )
+        commercial_blocks = f"""
     <section class="trial-box">
       <h2 style="margin:0 0 .35rem; font-size:1.2rem;">Tester gratuitement maintenant (100 requetes/mois)</h2>
       <p style="margin:0; color:var(--muted); font-size:.95rem;">
@@ -110,18 +125,22 @@ def render_landing_html(
         <h3>Starter</h3>
         <p class="price">19 EUR / mois</p>
         <p>2 500 requetes/mois, filtres departement &amp; CPV, enrichissement acheteur, alertes Webhook/Email.</p>
+        {starter_btn}
       </article>
       <article class="card">
         <h3>Pro</h3>
         <p class="price">49 EUR / mois</p>
         <p>25 000 requetes/mois, veille multi-criteres illimitee, support prioritaire.</p>
+        {pro_btn}
       </article>
       <article class="card">
         <h3>Enterprise</h3>
         <p class="price">149 EUR / mois</p>
         <p>250 000 requetes/mois pour CRM, ESN, cabinets de conseil et plateformes SaaS.</p>
+        {enterprise_btn}
       </article>
     </section>
+    """ + """
     <script>
       const form = document.getElementById('trial-form');
       const resultBox = document.getElementById('trial-result');
@@ -382,15 +401,15 @@ def render_cgv_html(settings: Settings) -> str:
       </p>
       <p>
         Les paiements par carte bancaire, la collecte de la TVA applicable selon le pays du client et l'emission des factures
-        sont geres par notre revendeur officiel (<em>Merchant of Record</em>) : <strong>Lemon Squeezy LLC</strong>.
-        En validant votre commande, vous acceptez egalement les conditions d'achat de Lemon Squeezy.
+        sont geres par notre revendeur officiel (<em>Merchant of Record</em>) : <strong>Stripe (Stripe Managed Payments / Stripe Payments Europe, Ltd.)</strong>.
+        En validant votre commande, vous acceptez egalement les conditions d'achat de Stripe.
       </p>
     </section>
     <section class="card" style="margin-bottom:1rem;">
       <h2>3. Duree, renouvellement et resiliation sans engagement</h2>
       <p>
         Les abonnements sont conclus sans engagement de duree et se renouvellent automatiquement chaque mois.
-        Le client peut resilier a tout moment en un clic depuis le portail client Lemon Squeezy (lien present sur chaque recu)
+        Le client peut resilier a tout moment en un clic depuis son portail de facturation Stripe (lien present sur chaque recu)
         ou par email a <a href="mailto:{email}">{email}</a>. La resiliation prend effet a la fin de la periode deja payee.
       </p>
     </section>
@@ -421,7 +440,7 @@ def render_cgv_html(settings: Settings) -> str:
     """
     return _layout(
         "Conditions Generales de Vente (CGV) | MarchePulse",
-        "CGV B2B MarchePulse : abonnements sans engagement, facturation Lemon Squeezy et responsabilite.",
+        "CGV B2B MarchePulse : abonnements sans engagement, facturation Stripe Managed Payments et responsabilite.",
         body,
     )
 
@@ -452,7 +471,7 @@ def render_confidentialite_html(settings: Settings) -> str:
         <li><strong>Empreinte cryptographique (hash SHA-256) de la cle API et compteurs d'usage</strong> : authentification et gestion des quotas.</li>
         <li><strong>Journaux techniques serveur</strong> : securite et diagnostic d'incidents.</li>
       </ul>
-      <p>Aucune donnee bancaire n'est stockee sur nos serveurs : les paiements sont traites exclusivement par Lemon Squeezy LLC.</p>
+      <p>Aucune donnee bancaire n'est stockee sur nos serveurs : les paiements sont traites exclusivement par Stripe (Stripe Managed Payments).</p>
     </section>
     <section class="card" style="margin-bottom:1rem;">
       <h2>3. Sous-traitants techniques</h2>
@@ -460,7 +479,7 @@ def render_confidentialite_html(settings: Settings) -> str:
         <li><strong>Render</strong> : hebergement de l'application API et web.</li>
         <li><strong>Neon</strong> : hebergement de la base de donnees PostgreSQL.</li>
         <li><strong>Resend</strong> : envoi des emails transactionnels et alertes de veille.</li>
-        <li><strong>Lemon Squeezy LLC</strong> : paiement, facturation et gestion de la TVA (Merchant of Record).</li>
+        <li><strong>Stripe (Stripe Managed Payments)</strong> : paiement, facturation et gestion de la TVA (Merchant of Record).</li>
       </ul>
     </section>
     <section class="card" style="margin-bottom:1rem;">

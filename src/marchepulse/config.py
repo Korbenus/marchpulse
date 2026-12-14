@@ -47,6 +47,9 @@ class Settings:
     database_url: str = ""
     rapidapi_listing_url: str = ""
     direct_billing_enabled: bool = False
+    stripe_starter_url: str = ""
+    stripe_pro_url: str = ""
+    stripe_enterprise_url: str = ""
     legal_publisher_name: str = "Editeur MarchePulse (Micro-entreprise)"
     legal_siret: str = "A renseigner via MP_LEGAL_SIRET"
     legal_address: str = "France (adresse a renseigner via MP_LEGAL_ADDRESS)"
@@ -87,6 +90,9 @@ def load_settings(env_file: str | Path | None = None) -> Settings:
         rapidapi_listing_url=os.getenv("MP_RAPIDAPI_LISTING_URL", "").strip(),
         direct_billing_enabled=os.getenv("MP_DIRECT_BILLING_ENABLED", "false").strip().lower()
         in {"1", "true", "yes"},
+        stripe_starter_url=os.getenv("MP_STRIPE_STARTER_URL", "").strip(),
+        stripe_pro_url=os.getenv("MP_STRIPE_PRO_URL", "").strip(),
+        stripe_enterprise_url=os.getenv("MP_STRIPE_ENTERPRISE_URL", "").strip(),
         legal_publisher_name=os.getenv(
             "MP_LEGAL_PUBLISHER_NAME", "Editeur MarchePulse (Micro-entreprise)"
         ).strip(),

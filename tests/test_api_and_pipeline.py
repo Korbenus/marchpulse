@@ -292,12 +292,14 @@ def test_legal_pages_and_direct_billing_prelaunch(tmp_path: Path) -> None:
 
     cgv = client.get("/cgv")
     assert cgv.status_code == 200
-    assert "Lemon Squeezy LLC" in cgv.text
+    assert "Stripe Managed Payments" in cgv.text
     assert "Merchant of Record" in cgv.text
+    assert "Lemon Squeezy" not in cgv.text
 
     privacy = client.get("/confidentialite")
     assert privacy.status_code == 200
     assert "RGPD" in privacy.text
+    assert "Stripe Managed Payments" in privacy.text
     assert "contact@marchepulse.fr" in privacy.text
 
     sitemap = client.get("/sitemap.xml")

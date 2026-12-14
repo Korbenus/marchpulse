@@ -34,6 +34,31 @@ def infer_plan_from_label(label: str | None) -> str:
     return "starter"
 
 
+def infer_plan_from_stripe_object(obj: dict[str, Any]) -> str:
+    """Resolve plan from Stripe metadata first, then fallback to amount in cents."""
+    metadata = obj.get("metadata") or {}
+    if metadata.get("plan"):
+        return infer_plan_from_label(str(metadata.get("plan")))
+
+    amount_cents = obj.get("amount_total") or obj.get("amount_subtotal")
+    if amount_cents is None:
+        items = (obj.get("items") or {}).get("data") or []
+        if items and isinstance(items[0], dict):
+            price = items[0].get("price") or items[0].get("plan") or {}
+            amount_cents = price.get("unit_amount") or price.get("amount")
+
+    try:
+        cents = int(amount_cents) if amount_cents is not None else 0
+    except (TypeError, ValueError):
+        cents = 0
+
+    if cents >= 10_000:
+        return "enterprise"
+    if cents >= 3_500:
+        return "pro"
+    return "starter"
+
+
 def verify_lemonsqueezy_signature(
     raw_body: bytes, signature_header: str | None, secret: str
 ) -> None:
@@ -203,8 +228,7 @@ def process_stripe_webhook(
             action="none",
         )
 
-    metadata = obj.get("metadata") or {}
-    plan = infer_plan_from_label(metadata.get("plan"))
+    plan = infer_plan_from_stripe_object(obj)
 
     if event_type == "checkout.session.completed":
         email = str(
