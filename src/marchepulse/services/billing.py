@@ -288,6 +288,43 @@ def process_stripe_webhook(
             details={"updated": updated, "active": is_active},
         )
 
+    if event_type == "invoice.payment_failed":
+        parent_sub = (
+            ((obj.get("parent") or {}).get("subscription_details") or {}).get("subscription")
+        )
+        sub_id = str(obj.get("subscription") or parent_sub or "")
+        attempt_count = int(obj.get("attempt_count") or 1)
+        next_attempt = obj.get("next_payment_attempt")
+        customer_email = str(obj.get("customer_email") or "").strip().lower()
+        deactivated = False
+        updated = 0
+        if sub_id and next_attempt is None:
+            updated = db.update_key_status_by_subscription(
+                external_subscription_id=sub_id,
+                active=False,
+            )
+            deactivated = updated > 0
+        logger.warning(
+            "Stripe invoice.payment_failed | sub=%s | email=%s | attempt=%d | next_attempt=%s | deactivated=%s",
+            sub_id or "none",
+            customer_email or "unknown",
+            attempt_count,
+            next_attempt,
+            deactivated,
+        )
+        return BillingWebhookResult(
+            status="processed",
+            provider="stripe",
+            event_id=event_id,
+            action="payment_failed_deactivated" if deactivated else "payment_failed_logged",
+            details={
+                "subscription_id": sub_id,
+                "attempt_count": attempt_count,
+                "deactivated": deactivated,
+                "updated": updated,
+            },
+        )
+
     return BillingWebhookResult(
         status="processed",
         provider="stripe",

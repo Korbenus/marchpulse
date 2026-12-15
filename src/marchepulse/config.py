@@ -51,6 +51,7 @@ class Settings:
     stripe_starter_url: str = ""
     stripe_pro_url: str = ""
     stripe_enterprise_url: str = ""
+    stripe_portal_url: str = ""
     brevo_api_key: str = ""
     google_site_verification: str = ""
     legal_publisher_name: str = "Editeur MarchePulse (Micro-entreprise)"
@@ -96,6 +97,7 @@ def load_settings(env_file: str | Path | None = None) -> Settings:
         stripe_starter_url=os.getenv("MP_STRIPE_STARTER_URL", "").strip(),
         stripe_pro_url=os.getenv("MP_STRIPE_PRO_URL", "").strip(),
         stripe_enterprise_url=os.getenv("MP_STRIPE_ENTERPRISE_URL", "").strip(),
+        stripe_portal_url=os.getenv("MP_STRIPE_PORTAL_URL", "").strip(),
         brevo_api_key=os.getenv("MP_BREVO_API_KEY", "").strip(),
         google_site_verification=os.getenv("MP_GOOGLE_SITE_VERIFICATION", "").strip(),
         legal_publisher_name=os.getenv(

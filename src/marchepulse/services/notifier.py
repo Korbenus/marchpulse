@@ -117,6 +117,13 @@ class Notifier:
             return False
 
         docs_url = f"{self.settings.base_url}/docs"
+        portal_html = ""
+        if self.settings.stripe_portal_url and plan.lower() != "free":
+            safe_portal = html.escape(self.settings.stripe_portal_url)
+            portal_html = (
+                f"<p>Gérer ou résilier votre abonnement en 1 clic : "
+                f"<a href='{safe_portal}'>Portail de facturation Stripe</a></p>"
+            )
         html_body = (
             "<h2>Bienvenue sur MarchePulse</h2>"
             f"<p>Votre abonnement <strong>{html.escape(plan.upper())}</strong> est actif.</p>"
@@ -125,6 +132,7 @@ class Notifier:
             f"<p>Documentation interactive : <a href='{html.escape(docs_url)}'>{html.escape(docs_url)}</a></p>"
             "<p>Exemple d'appel : <code>curl -H \"X-API-Key: VOTRE_CLE\" "
             f"{html.escape(self.settings.base_url)}/v1/tenders</code></p>"
+            f"{portal_html}"
         )
         return self.send_email(
             to_email=to_email,
@@ -170,8 +178,16 @@ class Notifier:
                 resp = client.post(BREVO_API_URL, headers=headers, json=payload)
                 resp.raise_for_status()
             return True
+        except httpx.HTTPStatusError as exc:
+            logger.error(
+                "Brevo email delivery failed to %s (HTTP %s): %s",
+                to_email,
+                exc.response.status_code,
+                exc.response.text[:400],
+            )
+            return False
         except httpx.HTTPError as exc:
-            logger.error("Brevo email delivery failed to %s: %s", to_email, exc)
+            logger.error("Brevo email delivery failed to %s (network): %s", to_email, exc)
             return False
 
     def _send_via_resend(self, *, to_email: str, subject: str, html_body: str) -> bool:
@@ -190,6 +206,14 @@ class Notifier:
                 resp = client.post(RESEND_API_URL, headers=headers, json=payload)
                 resp.raise_for_status()
             return True
+        except httpx.HTTPStatusError as exc:
+            logger.error(
+                "Resend email delivery failed to %s (HTTP %s): %s",
+                to_email,
+                exc.response.status_code,
+                exc.response.text[:400],
+            )
+            return False
         except httpx.HTTPError as exc:
-            logger.error("Resend email delivery failed to %s: %s", to_email, exc)
+            logger.error("Resend email delivery failed to %s (network): %s", to_email, exc)
             return False

@@ -40,11 +40,22 @@ from marchepulse.services.seo_pages import (
     render_confidentialite_html,
     render_landing_html,
     render_mentions_legales_html,
+    render_payment_success_html,
     render_tender_detail_html,
     render_tenders_directory_html,
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _clean_optional_query(value: str | None) -> str | None:
+    """Normalize empty strings and OpenAPI/RapidAPI placeholder literals like '{}' to None."""
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if not cleaned or cleaned in {"{}", "null", "None", "undefined"}:
+        return None
+    return cleaned
 
 
 def _ensure_cache_warm(
@@ -170,6 +181,10 @@ def create_app(
     def legal_privacy_page() -> HTMLResponse:
         return HTMLResponse(render_confidentialite_html(cfg))
 
+    @app.get("/paiement-reussi", response_class=HTMLResponse, include_in_schema=False)
+    def payment_success_page() -> HTMLResponse:
+        return HTMLResponse(render_payment_success_html(cfg))
+
     @app.get("/marches", response_class=HTMLResponse, include_in_schema=False)
     def public_tenders_directory(
         department: str | None = Query(default=None),
@@ -270,6 +285,10 @@ def create_app(
         limit: int = Query(default=20, ge=1, le=100),
         offset: int = Query(default=0, ge=0),
     ) -> TenderListResponse:
+        q = _clean_optional_query(q)
+        department = _clean_optional_query(department)
+        market_type = _clean_optional_query(market_type)
+
         if live:
             try:
                 raw_records, total_live = boamp.fetch_recent_tenders(

@@ -112,6 +112,7 @@ a:hover { text-decoration: underline; }
   border-radius: 50%;
   background: var(--ok);
   display: inline-block;
+  flex-shrink: 0;
 }
 h1 {
   font-size: 2rem;
@@ -207,6 +208,7 @@ h3 { font-size: 1.05rem; margin: 0 0 .4rem; color: var(--text); }
   border: 1px solid #dbeafe;
   margin-right: .35rem;
   margin-bottom: .25rem;
+  white-space: nowrap;
 }
 .badge-neutral {
   background: var(--surface-subtle);
@@ -293,6 +295,8 @@ pre code { border: none; padding: 0; background: transparent; }
   margin-bottom: .8rem;
 }
 .meta { color: var(--muted); font-size: .88rem; margin-top: .35rem; }
+.meta code { white-space: nowrap; }
+.ref-chip { white-space: nowrap; }
 footer {
   margin-top: 3rem;
   color: var(--muted);
@@ -314,10 +318,16 @@ def _layout(
     description: str,
     body_html: str,
     settings: Settings | None = None,
+    canonical_path: str | None = None,
 ) -> str:
     pricing_nav = (
         '<a href="/#tarifs">Tarifs</a>'
         if (settings is not None and settings.direct_billing_enabled)
+        else ""
+    )
+    portal_footer_link = (
+        f' · <a href="{html.escape(settings.stripe_portal_url)}" rel="noopener" target="_blank">Gérer mon abonnement</a>'
+        if (settings is not None and settings.stripe_portal_url)
         else ""
     )
     publisher_line = ""
@@ -332,13 +342,17 @@ def _layout(
         if (settings is not None and settings.google_site_verification)
         else ""
     )
+    canonical_tag = ""
+    if settings is not None and canonical_path is not None:
+        canonical_href = f"{settings.base_url.rstrip('/')}{canonical_path}"
+        canonical_tag = f'\n  <link rel="canonical" href="{html.escape(canonical_href)}" />'
     return f"""<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{html.escape(title)}</title>
-  <meta name="description" content="{html.escape(description)}" />{google_meta}
+  <meta name="description" content="{html.escape(description)}" />{canonical_tag}{google_meta}
   <style>{_BASE_STYLE}</style>
 </head>
 <body>
@@ -367,7 +381,7 @@ def _layout(
         <a href="/sitemap.xml">Sitemap</a> ·
         <a href="/mentions-legales">Mentions légales</a> ·
         <a href="/cgv">CGV</a> ·
-        <a href="/confidentialite">Confidentialité</a>
+        <a href="/confidentialite">Confidentialité</a>{portal_footer_link}
       </div>
       <div style="margin-top:.4rem;">
         {publisher_line}
@@ -526,6 +540,11 @@ def render_landing_html(
             settings.stripe_enterprise_url or settings.stripe_checkout_url,
             "Choisir Enterprise",
         )
+        portal_note = (
+            f' · <a href="{html.escape(settings.stripe_portal_url)}" rel="noopener" target="_blank">Gérer ou résilier mon abonnement (Portail Stripe)</a>'
+            if settings.stripe_portal_url
+            else " depuis votre reçu Stripe"
+        )
         commercial_blocks = f"""
     <section class="section" id="tarifs">
       <div class="section-head">
@@ -554,7 +573,7 @@ def render_landing_html(
         </article>
       </div>
       <div class="billing-note">
-        <strong>Paiement sécurisé et facturation gérés par Stripe (Stripe Managed Payments)</strong> — TVA calculée et facturée automatiquement, sans engagement de durée, résiliation en 1 clic depuis votre reçu Stripe.
+        <strong>Paiement sécurisé et facturation gérés par Stripe (Stripe Managed Payments)</strong> — TVA calculée et facturée automatiquement, sans engagement de durée, résiliation en 1 clic{portal_note}.
       </div>
     </section>
 
@@ -641,6 +660,7 @@ def render_landing_html(
         "Veille automatisée et API REST sur les appels d'offres publics français (BOAMP + enrichissement SIREN INSEE).",
         body,
         settings=settings,
+        canonical_path="/",
     )
 
 
@@ -679,7 +699,7 @@ def render_tenders_directory_html(
               </h2>
               <div class="meta">
                 Acheteur : <strong>{html.escape(t.buyer_name or 'Acheteur public')}</strong> ·
-                Réf. <code>{html.escape(t.idweb)}</code> ·
+                <span class="ref-chip">Réf. <code>{html.escape(t.idweb)}</code></span> ·
                 Publication : {html.escape(t.publication_date or '-')} ·
                 Date limite : <strong>{html.escape(deadline_txt)}</strong>
               </div>
@@ -703,11 +723,13 @@ def render_tenders_directory_html(
     <p style="margin-bottom:1.25rem;">{dept_pills}</p>
     {cards_html}
     """
+    canonical = f"/marches/departement/{department}" if department else "/marches"
     return _layout(
         f"{heading} | MarchePulse",
         f"Consultez {total} appels d'offres publics BOAMP filtrés et enrichis.",
         body,
         settings=settings,
+        canonical_path=canonical,
     )
 
 
@@ -754,6 +776,7 @@ def render_tender_detail_html(tender: NormalizedTender, settings: Settings) -> s
         f"Appel d'offres public {tender.idweb} par {tender.buyer_name} ({deps}).",
         body,
         settings=settings,
+        canonical_path=f"/marches/{tender.idweb}",
     )
 
 
@@ -804,6 +827,7 @@ def render_mentions_legales_html(settings: Settings) -> str:
         "Mentions légales de MarchePulse (éditeur, SIRET, hébergement et sources Open Data).",
         body,
         settings=settings,
+        canonical_path="/mentions-legales",
     )
 
 
@@ -840,7 +864,11 @@ def render_cgv_html(settings: Settings) -> str:
       <h2>3. Durée, renouvellement et résiliation sans engagement</h2>
       <p>
         Les abonnements sont conclus sans engagement de durée et se renouvellent automatiquement chaque mois.
-        Le client peut résilier à tout moment en un clic depuis son portail de facturation Stripe (lien présent sur chaque reçu)
+        Le client peut résilier à tout moment en un clic depuis son portail de facturation Stripe{
+            f' (<a href="{html.escape(settings.stripe_portal_url)}" rel="noopener" target="_blank">accéder au portail client</a>)'
+            if settings.stripe_portal_url
+            else " (lien présent sur chaque reçu)"
+        }
         ou par email à <a href="mailto:{email}">{email}</a>. La résiliation prend effet à la fin de la période déjà payée.
       </p>
     </section>
@@ -874,6 +902,7 @@ def render_cgv_html(settings: Settings) -> str:
         "CGV B2B MarchePulse : abonnements sans engagement, facturation Stripe Managed Payments et responsabilité.",
         body,
         settings=settings,
+        canonical_path="/cgv",
     )
 
 
@@ -936,6 +965,43 @@ def render_confidentialite_html(settings: Settings) -> str:
         "Politique de confidentialité RGPD de MarchePulse : données traitées, sous-traitants et droits.",
         body,
         settings=settings,
+        canonical_path="/confidentialite",
+    )
+
+
+def render_payment_success_html(settings: Settings) -> str:
+    """Render clean post-Stripe checkout confirmation page."""
+    email = html.escape(settings.legal_email)
+    portal_cta = (
+        f'<a class="btn btn-secondary" href="{html.escape(settings.stripe_portal_url)}" rel="noopener" target="_blank">Gérer mon abonnement (Stripe)</a>'
+        if settings.stripe_portal_url
+        else ""
+    )
+    body = f"""
+    <p><a href="/">&larr; Retour à l&rsquo;accueil</a></p>
+    <section class="hero" style="margin-top:1rem;">
+      <div class="live-pill"><span class="live-dot"></span> Abonnement confirmé</div>
+      <h1>Merci ! Votre abonnement MarchePulse est actif</h1>
+      <p class="lead">
+        Votre clé API personnelle vient d&rsquo;être générée automatiquement et envoyée par email
+        (pensez à vérifier vos onglets Notifications / Indésirables si vous ne la voyez pas sous 2 minutes).
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="/docs">Ouvrir la documentation API</a>
+        <a class="btn btn-secondary" href="/marches">Voir les derniers avis BOAMP</a>
+        {portal_cta}
+      </div>
+      <p class="meta" style="margin-top:1.1rem;">
+        Besoin d&rsquo;aide ou de renvoyer votre clé ? Contactez <a href="mailto:{email}">{email}</a>.
+      </p>
+    </section>
+    """
+    return _layout(
+        "Abonnement confirmé | MarchePulse",
+        "Confirmation de votre abonnement MarchePulse et accès immédiat à l'API BOAMP.",
+        body,
+        settings=settings,
+        canonical_path="/paiement-reussi",
     )
 
 

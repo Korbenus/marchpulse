@@ -3,9 +3,16 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
+import html
 from typing import Any
 
 from marchepulse.models import NormalizedTender
+
+
+def _clean_text(value: Any, default: str = "") -> str:
+    if value is None:
+        return default
+    return html.unescape(str(value)).strip()
 
 
 def _to_str_list(value: Any, *, upper: bool = False) -> list[str]:
@@ -14,7 +21,7 @@ def _to_str_list(value: Any, *, upper: bool = False) -> list[str]:
     items = value if isinstance(value, list) else [value]
     cleaned: list[str] = []
     for item in items:
-        text = str(item).strip()
+        text = _clean_text(item)
         if not text:
             continue
         cleaned.append(text.upper() if upper else text)
@@ -46,9 +53,9 @@ def _parse_deadline(deadline_raw: str | None, end_date_raw: str | None) -> tuple
 
 def normalize_boamp_record(raw: dict[str, Any]) -> NormalizedTender:
     """Transform a raw BOAMP v2.1 record into a clean `NormalizedTender`."""
-    idweb = str(raw.get("idweb") or raw.get("id") or "").strip()
-    title = str(raw.get("objet") or "Sans objet").strip()
-    buyer_name = str(raw.get("nomacheteur") or "").strip()
+    idweb = _clean_text(raw.get("idweb") or raw.get("id"))
+    title = _clean_text(raw.get("objet"), "Sans objet") or "Sans objet"
+    buyer_name = _clean_text(raw.get("nomacheteur"))
 
     departments = _to_str_list(raw.get("code_departement"))
     if not departments and raw.get("code_departement_prestation"):
@@ -94,11 +101,11 @@ def normalize_boamp_record(raw: dict[str, Any]) -> NormalizedTender:
         days_remaining=days_remaining,
         is_open=is_open,
         market_types=market_types,
-        nature=raw.get("nature_libelle") or raw.get("nature"),
-        procedure=raw.get("procedure_libelle") or raw.get("type_procedure"),
+        nature=_clean_text(raw.get("nature_libelle") or raw.get("nature")) or None,
+        procedure=_clean_text(raw.get("procedure_libelle") or raw.get("type_procedure")) or None,
         descriptor_codes=descriptor_codes,
         descriptors=descriptors,
-        family=raw.get("famille_libelle") or raw.get("famille"),
+        family=_clean_text(raw.get("famille_libelle") or raw.get("famille")) or None,
         source_url=source_url,
         quality_score=min(100, score),
     )

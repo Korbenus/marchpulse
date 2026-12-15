@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import sqlite3
+import unicodedata
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -119,6 +120,18 @@ def _schema_statements(auto_pk: str) -> list[str]:
     ]
 
 
+_ACCENT_FROM = "àáâãäåçèéêëìíîïñòóôõöùúûüýÿ"
+_ACCENT_TO = "aaaaaaceeeeiiiinooooouuuuyy"
+
+
+def _normalize_search_text(value: str | None) -> str:
+    """Lowercase and strip diacritics for accent-insensitive search."""
+    if not value:
+        return ""
+    decomposed = unicodedata.normalize("NFD", str(value).lower())
+    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+
+
 def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -191,6 +204,7 @@ class Database:
         else:
             conn = sqlite3.connect(self.db_path, timeout=15.0)
             conn.row_factory = sqlite3.Row
+            conn.create_function("norm_text", 1, _normalize_search_text)
             try:
                 conn.execute("PRAGMA foreign_keys = ON;")
                 if self.db_path != ":memory:":
@@ -311,12 +325,19 @@ class Database:
         params: list[object] = []
 
         if q:
-            clauses.append(
-                "(LOWER(t.title) LIKE LOWER(?) OR LOWER(t.buyer_name) LIKE LOWER(?) "
-                "OR LOWER(t.descriptors_json) LIKE LOWER(?))"
-            )
-            like = f"%{q.strip()}%"
-            params.extend([like, like, like])
+            q_norm = _normalize_search_text(q.strip())
+            if q_norm:
+                if self.backend == "postgres":
+                    t_expr = f"translate(LOWER(t.title), '{_ACCENT_FROM}', '{_ACCENT_TO}')"
+                    b_expr = f"translate(LOWER(t.buyer_name), '{_ACCENT_FROM}', '{_ACCENT_TO}')"
+                    d_expr = f"translate(LOWER(t.descriptors_json), '{_ACCENT_FROM}', '{_ACCENT_TO}')"
+                else:
+                    t_expr = "norm_text(t.title)"
+                    b_expr = "norm_text(t.buyer_name)"
+                    d_expr = "norm_text(t.descriptors_json)"
+                clauses.append(f"({t_expr} LIKE ? OR {b_expr} LIKE ? OR {d_expr} LIKE ?)")
+                like = f"%{q_norm}%"
+                params.extend([like, like, like])
         if department:
             clauses.append("t.departments_json LIKE ?")
             params.append(f'%"{department.strip()}"%')
@@ -324,7 +345,8 @@ class Database:
             clauses.append("UPPER(t.market_types_json) LIKE ?")
             params.append(f'%"{market_type.strip().upper()}"%')
         if only_open:
-            clauses.append("t.is_open = 1")
+            clauses.append("t.is_open = 1 AND (t.deadline IS NULL OR t.deadline >= ?)")
+            params.append(_utc_now_iso())
 
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
 
