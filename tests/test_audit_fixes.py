@@ -155,6 +155,12 @@ def test_rapidapi_brace_placeholders_and_seo_canonical_pages(tmp_path: Path) -> 
     success_html = client.get("/paiement-reussi").text
     assert "https://billing.stripe.com/p/login/test_portal" in success_html
 
+    ping_get = client.get("/ping")
+    assert ping_get.status_code == 200
+    assert ping_get.text == "ok"
+    ping_head = client.head("/ping")
+    assert ping_head.status_code == 200
+
 
 def test_stripe_invoice_payment_failed_webhook(tmp_path: Path) -> None:
     settings = _make_settings(tmp_path)

@@ -225,6 +225,10 @@ def create_app(
     def robots_txt() -> str:
         return f"User-agent: *\nAllow: /\nDisallow: /v1/admin/\nSitemap: {cfg.base_url}/sitemap.xml\n"
 
+    @app.api_route("/ping", methods=["GET", "HEAD"], include_in_schema=False)
+    def ping() -> PlainTextResponse:
+        return PlainTextResponse("ok")
+
     @app.get("/health", tags=["System"])
     def health() -> dict[str, object]:
         return {
